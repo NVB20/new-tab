@@ -4,12 +4,12 @@ import { ENTRIES, KINDS, SHOWS, cleanWatched, shownEntries, nextUp, disneyUrl, w
 
 const ids = list => list.map(e => e.id);
 
-test('the order has Digital Spy\'s 115 entries, from Eyes of Wakanda to VisionQuest', () => {
-  assert.equal(ENTRIES.length, 115);
+test('the order has Digital Spy\'s 116 entries, from Eyes of Wakanda to Avengers: Doomsday', () => {
+  assert.equal(ENTRIES.length, 116);
   assert.equal(ENTRIES[0].title, 'Eyes of Wakanda');
   assert.equal(ENTRIES[76].title, 'Avengers: Endgame');   // its number 77
-  assert.equal(ENTRIES.at(-1).title, 'VisionQuest');
-  assert.equal(ENTRIES.filter(e => e.kind === 'film').length, 38);   // its films-only list
+  assert.equal(ENTRIES.at(-1).title, 'Avengers: Doomsday');
+  assert.equal(ENTRIES.filter(e => e.kind === 'film').length, 39);   // its films-only list
 });
 
 test('every entry has a unique id, a known kind and a release year', () => {
@@ -38,13 +38,13 @@ test('cleanWatched keeps known ids once, in the list\'s order', () => {
 
 test('shownEntries: everything, without the Marvel Television shows, or films only', () => {
   assert.deepEqual(SHOWS, ['all', 'studios', 'films']);
-  assert.equal(shownEntries('all').length, 115);
+  assert.equal(shownEntries('all').length, 116);
   const studios = shownEntries('studios');
   assert.ok(!studios.some(e => e.tv));
   assert.ok(studios.some(e => e.title === 'Daredevil: Born Again'));   // Marvel Studios' Daredevil stays
   assert.ok(!studios.some(e => e.title === 'Daredevil'));
-  assert.equal(shownEntries('films').length, 38);
-  assert.equal(shownEntries('junk').length, 115);
+  assert.equal(shownEntries('films').length, 39);
+  assert.equal(shownEntries('junk').length, 116);
 });
 
 test('nextUp is the first shown entry not watched, or null', () => {
@@ -65,9 +65,9 @@ test('watchedUpTo ticks every shown entry up to one; unwatchedFrom unticks it an
   assert.deepEqual(watchedUpTo([], films, 'junk'), []);
 });
 
-test('every entry links to its Disney+ page, except the three titles Disney+ doesn’t have', () => {
+test('every entry links to its Disney+ page, except the four titles Disney+ doesn’t have', () => {
   const byId = id => ENTRIES.find(e => e.id === id);
-  assert.deepEqual(ENTRIES.filter(e => !disneyUrl(e)).map(e => e.id), ['slingshot', 'runaways-1', 'runaways-2', 'runaways-3', 'brand-new-day']);
+  assert.deepEqual(ENTRIES.filter(e => !disneyUrl(e)).map(e => e.id), ['slingshot', 'runaways-1', 'runaways-2', 'runaways-3', 'brand-new-day', 'doomsday']);
   for (const e of ENTRIES.filter(disneyUrl)) {
     assert.match(disneyUrl(e), /^https:\/\/www\.disneyplus\.com\/browse\/entity-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, e.id);
   }

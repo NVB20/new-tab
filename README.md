@@ -505,8 +505,8 @@ notification.
 ## Marvel
 
 Add the **Marvel** widget in [Layout mode](#layout-mode) (or in setup's Widgets step). It lists
-all 115 entries of the MCU in chronological order, the order the story happens in rather than the
-order they came out, from Eyes of Wakanda to VisionQuest. The order is Digital Spy's (updated 14 Oct 2026; the
+all 116 entries of the MCU in chronological order, the order the story happens in rather than the
+order they came out, from Eyes of Wakanda to Avengers: Doomsday. The order is Digital Spy's (updated 16 Dec 2026; the
 link is at the bottom of the list), including where it splits a season because something else
 happens in the middle of it (Agents of SHIELD season 1 in three parts, around Thor: The Dark World
 and The Winter Soldier).
@@ -520,12 +520,13 @@ and The Winter Soldier).
 - **Disney+:** the ▶ at the end of a row (it shows when you hover, and always on your next entry)
   opens that title's page on Disney+, like a tile: Ctrl+click for a new tab. Right-click → **Watch
   on Disney+** does the same. A series' seasons and parts all open the series. Runaways (on Hulu),
-  the Slingshot web series and Spider-Man: Brand New Day aren't on Disney+, so they have none.
+  the Slingshot web series, Spider-Man: Brand New Day and Avengers: Doomsday aren't on Disney+, so
+  they have none.
   Which titles play depends on your country's catalog: in Israel, as of October 2026, the
   One-Shots, The Incredible Hulk and Cloak & Dagger open an empty page.
 - **Preferences → Layout → Marvel:** **Show** everything, everything but the Marvel TV shows
   (Agents of SHIELD, the Netflix shows and the rest of 2013–2020, which the MCU now places outside
-  its main timeline), or the 38 films only. Progress and the next entry count only what's shown. **Hide
+  its main timeline), or the 39 films only. Progress and the next entry count only what's shown. **Hide
   watched** drops ticked entries from the list; **Clear** starts over.
 
 What you've watched belongs to the page, not the widget: removing the widget and adding it back

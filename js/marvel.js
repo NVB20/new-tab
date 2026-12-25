@@ -6,7 +6,7 @@
 
 export const SOURCE = {
   name: 'Digital Spy',
-  updated: '14 Oct 2026',
+  updated: '16 Dec 2026',
   url: 'https://www.digitalspy.com/movies/a825774/marvel-cinematic-universe-in-chronological-order/',
 };
 
@@ -154,6 +154,7 @@ export const ENTRIES = [
   special('one-last-kill', 'The Punisher: One Last Kill', 2026),
   film('brand-new-day', 'Spider-Man: Brand New Day', 2026),
   series('visionquest', 'VisionQuest', '', 2026),
+  film('doomsday', 'Avengers: Doomsday', 2026),
 ];
 
 const INDEX = new Map(ENTRIES.map((e, i) => [e.id, i]));
@@ -196,7 +197,7 @@ export function unwatchedFrom(watched, shown, id) {
 // Each title's page id (disneyplus.com/browse/entity-<id>), the same in every country; a series has
 // one page for all its seasons and parts. From JustWatch's listings, 17 Oct 2026 (US, and the UK
 // for The Avengers, WandaVision and Cloak & Dagger). Not on Disney+: Slingshot (an ABC web
-// series), Runaways (Hulu) and Spider-Man: Brand New Day (Sony, in cinemas).
+// series), Runaways (Hulu), Spider-Man: Brand New Day (Sony) and Avengers: Doomsday (in cinemas).
 
 const DISNEY_FILMS = {   // films, shorts and specials
   'Captain America: The First Avenger': '8e68c43a-117c-4f4d-b217-0db106a1a614',
