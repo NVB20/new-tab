@@ -124,6 +124,39 @@ function sparkline(values, trend) {
   return svg;
 }
 
+// While Yahoo Finance is down, all pairs come from one request: the ECB's EUR rates for every
+// currency they use.
+const fxKey = currencies => `fx:EUR:${currencies.join(',')}`;
+
+// Market rates for a day and the day before, from one host of currency-api.
+async function currencyApi(url, currencies) {
+  const latest = await fetchJson(url('latest'));
+  const before = Date.parse(latest?.date) - 86400e3;
+  const previous = Number.isFinite(before) ? await fetchJson(url(isoDay(before))).catch(() => null) : null;
+  return parseCurrencyApi([previous, latest], currencies);
+}
+
+// Frankfurter's copy of the ECB's rates, else the ECB's own, else currency-api's market rates.
+export async function loadFx(currencies) {
+  if (!currencies.length) return { table: null };
+  const from = isoDay(Date.now() - 12 * 86400e3);
+  const result = await feed(fxKey(currencies), FX_TTL, [
+    {
+      name: 'Frankfurter',
+      load: async () => {
+        const json = await fetchJson(`${FRANKFURTER}/${from}..?from=EUR&to=${currencies.join(',')}`);
+        return json?.rates ? { base: json.base, rates: json.rates } : null;
+      },
+    },
+    {
+      name: 'ECB',
+      load: async () => parseEcbRates(await fetchText(`${ECB}/D.${currencies.join('+')}.EUR.SP00.A?startPeriod=${from}&detail=dataonly&format=csvdata`)),
+    },
+    ...CURRENCY_API.map(([name, url]) => ({ name, load: () => currencyApi(url, currencies) })),
+  ]);
+  return { table: result.data, via: result.via };
+}
+
 export function mountMarkets(root, store, copy) {
   const settings = () => copyById(store.get(), copy.id)?.settings ?? TYPES.markets.defaults();
   const items = () => settings().items;
@@ -238,9 +271,6 @@ export function mountMarkets(root, store, copy) {
   }
 
   const marketKeys = coin => ({ ticker: `ticker:${coin}USDT`, kline: `kline:${coin}USDT` });
-  // While Yahoo Finance is down, all pairs come from one request: the ECB's EUR rates for every
-  // currency they use.
-  const fxKey = currencies => `fx:EUR:${currencies.join(',')}`;
   // All indexes' and commodities' quotes come from one request too; each one's chart from its own.
   const cnbcOf = list => list.filter(isCnbc).sort();
   const quotesKey = ids => `cnbc:quotes:${ids.join(',')}`;
@@ -356,35 +386,6 @@ export function mountMarkets(root, store, copy) {
       },
     ]);
     return result.data ?? [];
-  }
-
-  // Market rates for a day and the day before, from one host of currency-api.
-  async function currencyApi(url, currencies) {
-    const latest = await fetchJson(url('latest'));
-    const before = Date.parse(latest?.date) - 86400e3;
-    const previous = Number.isFinite(before) ? await fetchJson(url(isoDay(before))).catch(() => null) : null;
-    return parseCurrencyApi([previous, latest], currencies);
-  }
-
-  // Frankfurter's copy of the ECB's rates, else the ECB's own, else currency-api's market rates.
-  async function loadFx(currencies) {
-    if (!currencies.length) return { table: null };
-    const from = isoDay(Date.now() - 12 * 86400e3);
-    const result = await feed(fxKey(currencies), FX_TTL, [
-      {
-        name: 'Frankfurter',
-        load: async () => {
-          const json = await fetchJson(`${FRANKFURTER}/${from}..?from=EUR&to=${currencies.join(',')}`);
-          return json?.rates ? { base: json.base, rates: json.rates } : null;
-        },
-      },
-      {
-        name: 'ECB',
-        load: async () => parseEcbRates(await fetchText(`${ECB}/D.${currencies.join('+')}.EUR.SP00.A?startPeriod=${from}&detail=dataonly&format=csvdata`)),
-      },
-      ...CURRENCY_API.map(([name, url]) => ({ name, load: () => currencyApi(url, currencies) })),
-    ]);
-    return { table: result.data, via: result.via };
   }
 
   // Found symbols' and pairs' quotes, with today's closes, by item: from Yahoo Finance's spark (in
