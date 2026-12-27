@@ -16,7 +16,11 @@ const lazy = load => {
   let promise = null;
   return () => (promise ??= load());
 };
-const jump = lazy(() => import('./jump.js').then(m => m.setupJump(store)));
+const jump = lazy(() => import('./jump.js').then(m => m.setupJump(store, {
+  openPrefs: id => ctx.openPrefs(id),
+  enterLayout: () => layout().then(l => l.enter()),
+  toggleSidebar: () => sidebar().then(s => s.toggle()),
+})));
 const prefs = lazy(() => import('./prefs.js').then(m => m.setupPrefs(store, {
   enterLayoutMode: () => layout().then(l => l.enter()),
   runSetup: (opts = {}) => setup().then(s => s.start({ again: true, ...opts })),
