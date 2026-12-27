@@ -33,12 +33,12 @@ const PRETICK = 6;   // most visited sites ticked to start with, when the group 
 const ACCENTS = ['#d97757', '#2563eb', '#10a37f', '#8b5cf6', '#e5484d', '#f5a524'];
 const THEMES = [['auto', 'Auto', 'auto'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['blue', 'Blue', 'drop'], ['github', 'GitHub', 'branch']];
 const BACKGROUNDS = [['ascii', 'ASCII'], ['none', 'Plain'], ['image', 'Image']];
-const NEAR = ['clock', 'weather', 'gcal', 'countdown', 'tasks', 'notes', 'claude', 'marvel'];   // the clock column (layout.js)
+const NEAR = ['clock', 'weather', 'gcal', 'countdown', 'tasks', 'notes', 'claude', 'marvel', 'calc'];   // the clock column (layout.js)
 // The widgets setup offers, in its order, with their taglines. Keep it a literal: the commit check
 // (.claude/hooks/onboarding-check.mjs) reads these keys as the types setup offers.
 const WIDGETS = {
   clock: ABOUT.clock.tagline, weather: ABOUT.weather.tagline, search: ABOUT.search.tagline, tasks: ABOUT.tasks.tagline,
-  gcal: ABOUT.gcal.tagline, notes: ABOUT.notes.tagline, countdown: ABOUT.countdown.tagline, markets: ABOUT.markets.tagline, econ: ABOUT.econ.tagline, github: ABOUT.github.tagline,
+  gcal: ABOUT.gcal.tagline, notes: ABOUT.notes.tagline, countdown: ABOUT.countdown.tagline, calc: ABOUT.calc.tagline, markets: ABOUT.markets.tagline, econ: ABOUT.econ.tagline, github: ABOUT.github.tagline,
   sports: ABOUT.sports.tagline, website: ABOUT.website.tagline, claude: ABOUT.claude.tagline,
   marvel: ABOUT.marvel.tagline,
 };
