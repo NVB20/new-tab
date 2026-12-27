@@ -43,7 +43,12 @@ test('subtasks merge inside their task', () => {
   assert.equal(ids(tasks(t('1'), t('1', '2'), t('1', '3'))[0].subtasks), '123');
 });
 
-test('lists of plain values merge as sets', () => {
+test('a list of numbers is taken whole: its order and repeats mean something', () => {
+  const f = flows => ({ prefs: { flows } });
+  assert.deepEqual(mergeState(f([-100, 50]), f([-100, 60]), f([-100, 50, 70])), f([-100, 60]));
+});
+
+test('lists of texts merge as sets', () => {
   const m = (b, x, y) => mergeState({ marvel: { watched: b } }, { marvel: { watched: x } }, { marvel: { watched: y } }).marvel.watched;
   assert.deepEqual(m(['a', 'b'], ['a', 'b', 'c'], ['b', 'd']).sort(), ['b', 'c', 'd']);
 });

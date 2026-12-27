@@ -4,6 +4,7 @@
 
 import { el, icon, showMenu } from './ui.js';
 import { copyById } from './layout.js';
+import { merge, same } from './merge.js';
 import { evaluate, plainNumber } from './sums.js';
 import {
   RULES, MAX_FLOWS, margin, daysBetween, simpleInterest, solveLoan, amortize, cashFlow, convertRate, solveFor, setValue,
@@ -48,7 +49,9 @@ export function mountCalc(root, store, copy, ctx = {}) {
   const saved = () => cleanCalc(copyById(store.get(), copy.id)?.settings);
   let v = saved();        // the numbers as they stand; NaN is a field that can't be read
   let good = v;           // the same with every field readable: what's saved
+  let base = good;        // what was saved when these numbers were read: tells what changed here
   let dirty = false;
+  let stale = false;      // another tab's numbers are in `good` but not drawn yet
 
   const title = el('span');
   const modeButton = el('button', { type: 'button', class: 'calc-mode', 'aria-haspopup': 'menu', onclick: openModes }, icon('calculator', 18), title, icon('caret', 16));
@@ -93,6 +96,11 @@ export function mountCalc(root, store, copy, ctx = {}) {
   function save() {
     if (!dirty || ctx.preview) return;
     dirty = false;
+    // Another tab may have changed this calculator while the cursor was here: only what was
+    // changed here is put over that.
+    const next = cleanCalc(merge(base, good, saved()));
+    if (!same(next, good)) stale = true;
+    good = base = next;
     store.update(s => {
       const own = copyById(s, copy.id);
       if (own) own.settings = structuredClone(good);
@@ -463,6 +471,7 @@ export function mountCalc(root, store, copy, ctx = {}) {
 
   function build() {
     v = good;
+    stale = false;
     title.textContent = NAMES[v.mode];
     modeButton.setAttribute('aria-label', `Calculator: ${NAMES[v.mode]}. Change mode`);
     section.dataset.mode = v.mode;
@@ -485,15 +494,17 @@ export function mountCalc(root, store, copy, ctx = {}) {
     refresh();
   }
 
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // Changed elsewhere (a backup restored, another tab): drawn again, unless it's being typed in.
-  const unsubscribe = store.subscribe(() => {
-    if (dirty || section.contains(document.activeElement)) return;
+  // Changed elsewhere (a backup restored, another tab): drawn again, but not under the cursor,
+  // unless nobody is looking.
+  function sync() {
+    if (dirty || (document.visibilityState === 'visible' && section.contains(document.activeElement))) return;
     const next = saved();
-    if (same(next, good)) return;
-    good = next;
+    if (same(next, good) && !stale) return;
+    good = base = next;
     build();
-  }, ['prefs']);
+  }
+  const unsubscribe = store.subscribe(sync, ['prefs']);
+  section.addEventListener('focusout', () => setTimeout(sync));
 
   const onHide = () => {
     if (document.visibilityState === 'hidden') save();

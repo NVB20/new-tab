@@ -37,11 +37,11 @@ function mergeObjects(base, mine, theirs, mergeKey = () => merge) {
   return out;
 }
 
-// What names a list's items: their id, or the value itself in a list of plain values. null when
-// they have no usable name (or share one).
+// What names a list's items: their id, or the text itself in a list of texts. null when they have
+// no usable name (numbers, say, where the place in the list matters) or share one.
 function namesOf(list) {
   const names = list.map(v => (isObj(v) ? v.id : v));
-  return names.every(n => typeof n === 'string' || typeof n === 'number') && new Set(names).size === names.length ? names : null;
+  return names.every(n => typeof n === 'string') && new Set(names).size === names.length ? names : null;
 }
 
 function mergeLists(base, mine, theirs, mergeItem = merge) {
@@ -68,7 +68,7 @@ function mergeLists(base, mine, theirs, mergeItem = merge) {
   return order.map(n => kept.get(n));
 }
 
-function merge(base, mine, theirs) {
+export function merge(base, mine, theirs) {
   return pick(base, mine, theirs, () => {
     if (isObj(mine) && isObj(theirs)) return mergeObjects(base, mine, theirs);
     if (Array.isArray(mine) && Array.isArray(theirs)) return mergeLists(base, mine, theirs);

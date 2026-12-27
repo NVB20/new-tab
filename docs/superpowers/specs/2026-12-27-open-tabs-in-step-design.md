@@ -21,6 +21,8 @@ overwrote what another had added since. Now tabs merge.
 - **Subscribers** get a third argument, `{ base, theirs }`, for a change from another tab. Layout mode
   merges it into what Cancel brings back, Tasks keeps a task being typed in, Preferences redraws,
   and setup closes when it was finished elsewhere.
+- **Calculator** saves all its numbers when a field is left, so it does the same merge itself, against
+  what was saved when it read them.
 
 Left out: a lock between tabs. Two tabs writing within the same few milliseconds could still lose
 one change, which one person using the page won't run into.
