@@ -61,6 +61,7 @@ Rather do it yourself? See [Install by hand](#install-by-hand).
 | **Website** | Any site, live and logged in as you are, such as your Pinterest feed; up to two, each with its own address and zoom. |
 | **Weather** | A city's weather now, the next hours and the week ahead, in °C or °F; up to three, each with its own city. |
 | **Timers** | A timer, a stopwatch, or the days to go until a date (a trip, a birthday every year), big; confetti and a Chrome notification when a timer or a date reaches zero. One list for the page; each of up to three widgets shows one. |
+| **Calculator** | A keypad for sums, and forms for margins, days between dates, simple and compound interest, rate conversion, loan amortization and cash flow (NPV, IRR); up to two, each with its own numbers. |
 | **Marvel** | Every MCU film, series, short and special in the order the story happens, what to watch next, and what you've watched. |
 | **Clock** | One UI–style faces, from a slim classic clock to big stencil digits, stacked or on one line. |
 | **Tasks and notes** | A to-do list with importance flags, due dates, repeats, subtasks, Today / Upcoming / High views, search, quick-add shorthand and a week of finished-task history, and a notes pad. |
@@ -502,6 +503,31 @@ it opens one). That needs the extension's background script, which only reads th
 keeps an alarm for each one that will end; Windows' Focus Assist (Do not disturb) can hide the
 notification.
 
+## Calculator
+
+Add the **Calculator** widget in [Layout mode](#layout-mode) (or in setup's Widgets step). Its title
+is a menu of eight modes, named after those of Casio's financial calculators:
+
+- **Keypad:** sums, with the keys or the keyboard: brackets, `^`, `√` and percentages (`450 + 18%` is
+  531). Enter works it out, an operator after it carries on from the result, and Esc clears.
+- **Margin:** cost, selling price or margin from the other two, with the profit and the markup.
+- **Days:** the days between two dates, or the date so many days before or after one; on the real
+  calendar or with months of 30 days.
+- **Simple interest:** the interest and total for a number of days, on a year of 365 or 360.
+- **Compound:** payments, yearly rate, present value, payment or future value from the other four.
+- **Convert:** a nominal rate (APR) to the effective one (EFF), and back.
+- **Amortization:** a loan's balance, and the interest and principal in one payment or a range of
+  them. It uses Compound's loan, so work the payment out there and see its split here.
+- **Cash flow:** NPV, IRR, payback and NFV of up to 80 flows.
+
+The forms recalculate as you type. **=** beside a value makes it the one worked out; typing over that
+one makes it a given again. A field takes a sum too (`1000*12`). **Money you pay out is negative:** a
+loan of 250,000 has a payment of −1,266.71, and **±** changes a number's sign.
+
+Nothing is rounded between payments, so a bank's own schedule can differ by cents. With a part of a
+payment in Payments (n), results differ slightly from a Casio's, which treats that part separately.
+Each widget keeps its own numbers, and removing it removes them.
+
 ## Marvel
 
 Add the **Marvel** widget in [Layout mode](#layout-mode) (or in setup's Widgets step). It lists
@@ -607,7 +633,7 @@ rearrange them.
   or Notes only takes them off the page; their content comes back when you add them again.
 - **The tray** along the bottom adds widgets: one chip per type with its count. Clock, Tasks, Notes,
   Claude, Marvel and the search bar are single; Markets, GitHub, Weather and Timers allow three,
-  Website two, Sports and tiles blocks five. When nothing is free (a new page fills every cell), adding makes room:
+  Website, Google Calendar and Calculator two, Sports and tiles blocks five. When nothing is free (a new page fills every cell), adding makes room:
   the biggest widget gives up its bottom rows (or its right-hand columns) and the new one takes
   them; nothing goes under its smallest size. A chip is greyed out at the limit, or when every
   widget is already too small to give anything up. Hover a chip, or Tab to it, for a card with what the widget does and the real
