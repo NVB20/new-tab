@@ -2,6 +2,7 @@
 
 import { el, icon, widgetHead } from './ui.js';
 import { askChat } from './chrome-api.js';
+import { mergeText, textEdit, movePos } from './merge.js';
 
 export function mountNotes(root, store) {
   const notesArea = el('textarea', {
@@ -9,17 +10,39 @@ export function mountNotes(root, store) {
     placeholder: 'Write something…',
     dir: 'auto',
     'aria-label': 'Notes',
-    oninput: () => {
-      const value = notesArea.value;
-      store.update(s => { s.notes = value; }, ['notes']);
-    },
+    oninput: e => { if (!e.isComposing || store.get().notes === shown) save(); },
+    oncompositionend: () => save(),
   });
+  // The notes the box last showed or saved. They differ from the store's only when another tab's
+  // change came while a word was being composed (Japanese, …): the box is left alone until then.
+  let shown = '';
+  function save() {
+    const value = mergeText(shown, notesArea.value, store.get().notes);
+    if (value === notesArea.value) shown = value;
+    store.update(s => { s.notes = value; }, ['notes']);
+    render(store.get());
+  }
+
   root.append(el('section', { class: 'widget widget-notes' }, widgetHead('note', 'Notes'), el('div', { class: 'notes-scroll' }, notesArea)));
 
-  // Don't overwrite the textarea while typing in it (it would move the cursor).
-  const render = state => {
-    if (document.activeElement !== notesArea) notesArea.value = state.notes;
-  };
+  let composing = false;
+  notesArea.addEventListener('compositionstart', () => { composing = true; });
+  notesArea.addEventListener('compositionend', () => { composing = false; }, true);
+
+  // Text from elsewhere (another tab, Jump) goes in around the cursor, which stays by the same text.
+  function render({ notes }) {
+    if (composing || notesArea.value === notes) {
+      if (!composing) shown = notes;
+      return;
+    }
+    const change = textEdit(notesArea.value, notes);
+    const { selectionStart, selectionEnd, selectionDirection, scrollTop } = notesArea;
+    notesArea.value = notes;
+    shown = notes;
+    if (document.activeElement !== notesArea) return;
+    notesArea.setSelectionRange(movePos(change, selectionStart), movePos(change, selectionEnd), selectionDirection);
+    notesArea.scrollTop = scrollTop;
+  }
   const unsubscribe = store.subscribe(render, ['notes']);
   render(store.get());
   return { destroy: unsubscribe };

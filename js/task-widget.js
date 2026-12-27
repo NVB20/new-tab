@@ -6,7 +6,7 @@ import { el, icon, showMenu, openDialog, field, widgetEmpty } from './ui.js';
 import { copyById, TYPES } from './layout.js';
 import {
   addTask, clearDone, pruneHistory, moveTask, sortTasks, viewTasks, todayCount,
-  dueLabel, dayKey, addDays, isDay, firstDue,
+  dueLabel, dayKey, addDays, isDay, firstDue, editTask, editSubtask,
 } from './tasks.js';
 import { parseTask } from './task-parse.js';
 import { taskRow, priorityMenu, PRIORITY_LABEL } from './task-row.js';
@@ -37,7 +37,7 @@ export function mountTasks(root, store, copy) {
     if (own) own.settings[key] = value;
   });
 
-  const ui = { editing: null, draft: '', openId: null, rolledId: null, focus: null, select: false, rendering: false };
+  const ui = { editing: null, draft: '', openId: null, subDraft: '', rolledId: null, focus: null, select: false, rendering: false };
   let searching = false;
   let query = '';
   let shownView = null;
@@ -220,7 +220,10 @@ export function mountTasks(root, store, copy) {
     const now = Date.now();
     const today = dayKey(now);
     shownDay = today;
-    const active = section.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const focused = section.contains(document.activeElement) ? document.activeElement : null;
+    const active = focused?.dataset.focus ?? null;
+    // Where the cursor is, for the box to get back; null for anything but a text box.
+    const cursor = focused?.matches('input[type=text]') ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
 
     const shown = viewTasks(tasks, view, searching ? query : '', today);
     shownDone = shown.filter(t => t.done).map(t => t.id);
@@ -256,6 +259,7 @@ export function mountTasks(root, store, copy) {
       const target = section.querySelector(`[data-focus="${CSS.escape(want)}"]`);
       target?.focus({ preventScroll: true });
       if (ui.select && want === 'edit') target?.select();
+      else if (cursor && want === active) target?.setSelectionRange(...cursor);
     }
     ui.select = false;
   }
@@ -305,6 +309,34 @@ export function mountTasks(root, store, copy) {
     store.update(s => moveTask(s, id, beforeId));
   });
 
+  // Another tab's change. What's being typed here outlives it: a task (or subtask) deleted there
+  // while its text is changed here comes back, and one that left this view is saved as typed.
+  function onTasks(state, changed, remote) {
+    if (remote?.base) keepTyped(remote.base.tasks);
+    render();
+    if (!remote || !ui.editing || list.querySelector('[data-focus="edit"]')) return;
+    const [, id, subId] = ui.editing.split(':');
+    const text = ui.draft;
+    ui.editing = null;
+    ui.draft = '';
+    if (text.trim()) store.update(s => (subId ? editSubtask(s, id, subId, text) : editTask(s, id, text)));
+  }
+
+  function keepTyped(before) {
+    const [, editId, subId] = ui.editing?.split(':') ?? [];
+    const was = id => before.find(t => t.id === id);
+    const oldSub = subId && was(editId)?.subtasks.find(st => st.id === subId);
+    const old = subId ? oldSub : was(editId);
+    const back = old && ui.draft.trim() && ui.draft !== old.text ? editId : ui.subDraft.trim() ? ui.openId : null;
+    if (!back || !was(back)) return;
+    const task = store.get().tasks.find(t => t.id === back);
+    if (task && (!oldSub || task.subtasks.some(st => st.id === subId))) return;
+    store.update(s => {
+      if (!task) s.tasks.splice(before.findIndex(t => t.id === back), 0, structuredClone(was(back)));
+      else s.tasks.find(t => t.id === back).subtasks.push(structuredClone(oldSub));
+    }, ['tasks']);
+  }
+
   // ---- wiring ----
 
   // Of the prefs, only a new view redraws, and it resets the add bar to that view's preset.
@@ -321,7 +353,7 @@ export function mountTasks(root, store, copy) {
 
   root.append(section);
   store.update(s => pruneHistory(s, Date.now()));
-  const unsubscribe = [store.subscribe(render, ['tasks']), store.subscribe(onPrefs, ['prefs'])];
+  const unsubscribe = [store.subscribe(onTasks, ['tasks']), store.subscribe(onPrefs, ['prefs'])];
   onPrefs(store.get());
   // Due labels and the presets are relative to today, so redraw once the date changes.
   const timer = setInterval(() => {

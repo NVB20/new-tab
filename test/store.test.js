@@ -424,8 +424,11 @@ test('store changes nothing when the localStorage copy matches chrome.storage', 
   assert.equal(calls, 0);
 });
 
-test('store keeps an edit made before chrome.storage answers', async () => {
-  const adapter = cachingAdapter({ state: { notes: 'newer' } }, { notes: 'stale' });
+test('an edit made before chrome.storage answers is kept, and so is what storage has', async () => {
+  const saved = normalizeState({ tasks: [{ id: 'a', text: 'old' }] });
+  const newer = structuredClone(saved);
+  newer.tasks.push({ ...newer.tasks[0], id: 'b', text: 'newer' });
+  const adapter = cachingAdapter({ state: newer }, saved);
   const get = adapter.get;
   let answer;
   adapter.get = key => (key === 'state' ? new Promise(resolve => { answer = () => resolve(get(key)); }) : get(key));
@@ -435,6 +438,7 @@ test('store keeps an edit made before chrome.storage answers', async () => {
   answer();
   await settle();
   assert.equal(store.get().notes, 'typed');
+  assert.deepEqual(store.get().tasks.map(t => t.id), ['a', 'b']);
 });
 
 test('store falls back to defaults when saved state is corrupt', async () => {
@@ -660,4 +664,237 @@ test('the Google calendars are the page\'s: cleaned on load, none by default, ne
   });
   assert.deepEqual(s.prefs.gcal, { calendars: [{ id: 'a1', name: 'Work', color: '#039be5' }] });
   assert.deepEqual(normalizeState({ prefs: { gcal: { calendars: 'nope' } } }).prefs.gcal, { calendars: [] });
+});
+
+// ---- several tabs on one storage ----
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const SAVED = 280;   // the 200 ms a save waits, and time for the others to read it
+
+// Tabs sharing chrome.storage, the localStorage copy and the token, each told of the others' saves
+// (of its own too, as chrome.storage.onChanged does). Values come back with their keys sorted, as
+// chrome.storage gives them.
+const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+function browser(state = { notes: '', tasks: [{ id: 'a', text: 'a' }], groups: [{ id: 'g', title: 'Home' }, { id: 'h', title: 'Work' }], prefs: { layout: { widgets: [] } } }, token = null) {
+  const b = { data: { state: state && normalizeState(state) }, copy: undefined, token, sets: 0, tabs: [] };
+  b.tab = async ({ deaf = false } = {}) => {
+    let hear = () => {};
+    const tell = key => b.tabs.forEach(t => t.hear(key));
+    const adapter = {
+      get: async key => structuredClone(sorted(b.data[key])),
+      set: async (key, value) => {
+        if (key === 'state') b.sets++;
+        b.data[key] = structuredClone(value);
+        setTimeout(() => tell(key));
+      },
+      cached: () => structuredClone(b.copy),
+      cache: value => { b.copy = structuredClone(value); },
+      token: {
+        get: () => b.token,
+        set: value => { b.token = value; setTimeout(() => b.tabs.forEach(t => t.adapter !== adapter && t.hear('token'))); },
+      },
+      watch: fn => { hear = fn; },
+    };
+    b.tabs.push({ adapter, hear: key => { if (!deaf) hear(key); } });
+    const store = createStore(adapter);
+    await store.load();
+    await settle();
+    return store;
+  };
+  return b;
+}
+const addTask = (store, id) => store.update(s => { s.tasks.push({ id, text: id, done: false, createdAt: null, doneAt: null, due: null, priority: null, repeat: null, subtasks: [] }); }, ['tasks']);
+const taskIds = s => s.tasks.map(t => t.id).join('');
+
+test('a change in one tab shows in the other, which saves nothing back', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  const heard = [];
+  two.subscribe((s, changed, remote) => heard.push([changed, !!remote]));
+  addTask(one, 'x');
+  await wait(SAVED);
+  assert.equal(taskIds(two.get()), 'ax');
+  assert.deepEqual(heard, [[['tasks'], true]]);
+  await wait(SAVED);
+  assert.equal(b.sets, 1);
+});
+
+test('an old tab\'s edit keeps what another tab added, even if it never heard of it', async () => {
+  const b = browser();
+  const [old, fresh] = [await b.tab({ deaf: true }), await b.tab()];
+  addTask(fresh, 'x');
+  fresh.update(s => { s.countdowns = [{ id: 't', kind: 'timer', name: 'Tea', duration: 180e3, endsAt: 5, left: null, seen: null }]; });
+  await wait(SAVED);
+  assert.equal(taskIds(old.get()), 'a');
+  old.update(s => { s.notes = 'from the old tab'; });
+  await wait(SAVED);
+  for (const s of [b.data.state, b.copy, old.get(), fresh.get()]) {
+    assert.equal(taskIds(s), 'ax');
+    assert.equal(s.countdowns.length, 1);
+    assert.equal(s.notes, 'from the old tab');
+  }
+});
+
+test('edits made in both tabs before either saved both stay', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  addTask(one, 'x');
+  await wait(60);
+  addTask(two, 'y');
+  two.update(s => { s.prefs.spacing = 14; });
+  await wait(2 * SAVED);
+  for (const s of [b.data.state, one.get(), two.get()]) {
+    assert.equal([...taskIds(s)].sort().join(''), 'axy');
+    assert.equal(s.prefs.spacing, 14);
+  }
+  assert.equal(b.sets, 2);
+});
+
+test('a delete in one tab isn\'t undone by the other', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  one.update(s => { s.tasks = []; });
+  await wait(SAVED);
+  two.update(s => { s.notes = 'x'; });
+  await wait(SAVED);
+  assert.deepEqual([b.data.state.tasks, one.get().tasks, two.get().tasks], [[], [], []]);
+});
+
+test('quick saves in one tab never bring back an earlier state', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  for (const text of ['a', 'ab', 'abc', 'abcd']) {
+    one.update(s => { s.notes = text; });
+    one.flush();
+  }
+  await wait(50);
+  assert.deepEqual([one.get().notes, two.get().notes, b.data.state.notes], ['abcd', 'abcd', 'abcd']);
+});
+
+test('what this tab still has as typed isn\'t tidied by its own save', async () => {
+  const b = browser();
+  const one = await b.tab();
+  one.update(s => { s.prefs.gcal.calendars = [{ id: 'c', name: 'Work ', color: '#039be5' }]; });
+  await wait(SAVED);
+  assert.equal(one.get().prefs.gcal.calendars[0].name, 'Work ');
+});
+
+test('each tab stays on its own group; a new tab opens on the last one picked', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  one.update(s => { s.activeGroupId = 'h'; });
+  await wait(SAVED);
+  assert.equal(two.get().activeGroupId, 'g');
+  addTask(two, 'x');
+  await wait(SAVED);
+  assert.equal(one.get().activeGroupId, 'h');
+  assert.equal(b.data.state.activeGroupId, 'h');
+  assert.equal((await b.tab()).get().activeGroupId, 'h');
+  one.update(s => { s.groups = s.groups.filter(g => g.id !== 'g'); });
+  await wait(SAVED);
+  assert.equal(two.get().activeGroupId, 'h');   // its group was deleted
+});
+
+test('a token saved or cleared in one tab reaches the other, and is never cleared by it', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  one.update(s => { s.prefs.github.token = 'pat_1'; });
+  await wait(SAVED);
+  assert.equal(two.get().prefs.github.token, 'pat_1');
+  two.update(s => { s.notes = 'x'; });
+  await wait(SAVED);
+  assert.deepEqual([b.token, one.get().prefs.github.token, two.get().prefs.github.token], ['pat_1', 'pat_1', 'pat_1']);
+  assert.equal(JSON.stringify(b.data).includes('pat_1'), false);
+  one.replace(null, { keepToken: false });
+  await wait(SAVED);
+  assert.deepEqual([b.token, two.get().prefs.github.token], ['', '']);
+});
+
+test('a token being typed here isn\'t lost to another tab\'s save', async () => {
+  const b = browser(undefined, 'pat_old');
+  const [one, two] = [await b.tab(), await b.tab()];
+  addTask(one, 'x');
+  one.flush();
+  two.update(s => { s.prefs.github.token = 'pat_new'; });
+  await wait(2 * SAVED);
+  assert.deepEqual([b.token, one.get().prefs.github.token, two.get().prefs.github.token], ['pat_new', 'pat_new', 'pat_new']);
+});
+
+test('a restored backup or a reset replaces everything in every tab', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  addTask(two, 'x');
+  await wait(SAVED);
+  one.replace({ notes: 'restored', groups: [{ id: 'n', title: 'New' }] });
+  await wait(50);
+  for (const s of [one.get(), two.get(), b.data.state]) {
+    assert.deepEqual([s.notes, s.tasks, s.groups.map(g => g.id), s.activeGroupId], ['restored', [], ['n'], 'n']);
+  }
+});
+
+test('while held, another tab\'s changes and this one\'s save wait', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  two.hold(true);
+  addTask(one, 'x');
+  two.update(s => { s.notes = 'dragged'; });
+  await wait(2 * SAVED);
+  assert.equal(taskIds(two.get()), 'a');
+  assert.equal(b.data.state.notes, '');
+  two.hold(false);
+  await wait(50);
+  assert.equal(taskIds(two.get()), 'ax');
+  assert.deepEqual([taskIds(b.data.state), b.data.state.notes], ['ax', 'dragged']);
+});
+
+test('a save that fails keeps the edit, for the next one', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab()];
+  const { adapter } = b.tabs[0];
+  const set = adapter.set;
+  adapter.set = async () => { throw new Error('full'); };
+  const warn = console.warn;
+  console.warn = () => {};
+  one.update(s => { s.notes = 'kept'; });
+  await wait(SAVED);
+  console.warn = warn;
+  adapter.set = set;
+  addTask(two, 'x');
+  await wait(2 * SAVED);
+  assert.deepEqual([b.data.state.notes, taskIds(b.data.state)], ['kept', 'ax']);
+});
+
+test('two tabs open on a first run don\'t end up with two Home groups', async () => {
+  const b = browser(null);
+  delete b.data.state;
+  const [one, two] = [await b.tab(), await b.tab()];
+  b.copy = undefined;
+  addTask(one, 'x');
+  addTask(two, 'y');
+  await wait(2 * SAVED);
+  assert.equal(b.data.state.groups.length, 1);
+  assert.deepEqual([...taskIds(b.data.state)].sort(), ['x', 'y']);
+  assert.equal(two.get().activeGroupId, b.data.state.groups[0].id);
+});
+
+test('refresh takes in what a frozen tab missed', async () => {
+  const b = browser();
+  const [one, two] = [await b.tab(), await b.tab({ deaf: true })];
+  addTask(one, 'x');
+  await wait(SAVED);
+  await two.refresh();
+  assert.equal(taskIds(two.get()), 'ax');
+});
+
+test('a wallpaper set in one tab shows in one that shows the old one', async () => {
+  const b = browser();
+  b.data.state.prefs.background.useUpload = true;
+  b.data.wallpaper = 'data:image/png;base64,OLD';
+  const [one, two] = [await b.tab(), await b.tab()];
+  let hits = 0;
+  two.subscribe(() => hits++, ['wallpaper']);
+  await one.setWallpaper('data:image/png;base64,NEW');
+  await wait(20);
+  assert.equal(two.wallpaper, 'data:image/png;base64,NEW');
+  assert.equal(hits, 1);
 });

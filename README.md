@@ -769,9 +769,10 @@ run script (`javascript:`, `data:`) or a wallpaper that's a link.
   in a tab. A link to another site loads in the widget only if that site allows it. The page's
   shortcuts (Ctrl+K, …) don't work while the site has the cursor; click outside it first.
 - No sync between computers; use a backup file to move your setup.
-- Timers, tasks and notes: a new tab left open from before doesn't see what another tab added (from
-  Jump or a widget), and if you then change anything in that old tab it saves its own lists over the
-  new ones. Open a fresh new tab after adding something elsewhere.
+- Several new tabs open at once keep each other's changes: what you add or change in one shows in
+  the others, except which group is selected, which each tab keeps to itself. If the same thing is
+  changed in two tabs before either has saved (about a fifth of a second), the later save wins, and
+  for notes both texts are kept.
 - Sports: ESPN's site API is public but unofficial and can change without notice; its web host
   serves the same API, so a change reaches both. The widget then keeps the last schedule it had
   and says ESPN is unreachable. F1 "live" follows the timetable, not live timing (there is no free

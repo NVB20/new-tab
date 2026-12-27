@@ -843,12 +843,27 @@ export function setupPrefs(store, { enterLayoutMode = () => {}, runSetup = null 
   }
   addEventListener('resize', () => { if (dialog.open) place(offset.x, offset.y); });
 
+  // Another tab changed something shown here: drawn again, once the text box in use is left.
+  let stale = false;
+  const typingIn = n => content.contains(n) && n.matches('textarea, select, input:not([type=checkbox], [type=radio], [type=range], [type=color])');
+  store.subscribe((state, changed, remote) => {
+    if (!remote || !dialog.open) return;
+    if (typingIn(document.activeElement)) stale = true;
+    else redraw();
+  }, ['prefs', 'groups', 'activeGroupId', 'marvel']);
+  content.addEventListener('focusout', () => setTimeout(() => {
+    if (!stale || !dialog.open || typingIn(document.activeElement)) return;
+    stale = false;
+    redraw();
+  }));
+
   return {
     // Opens with the cursor in the search box. anchor: a group to scroll to; its first empty text
     // box gets the focus instead.
     open(id = current, anchor) {
       wantImage = false;
       setQuery('');
+      stale = false;
       show(id);
       dialog.showModal();
       search.focus();

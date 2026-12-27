@@ -31,7 +31,7 @@ export function priorityMenu(button, current, pick) {
 
 // ctx: { store, ui, render, now, today, draggable }. ui (owned by the widget): editing (null,
 // 'task:<id>' or 'sub:<id>:<subId>'), draft (the text typed so far), openId (the task whose tray
-// is open), rolledId (a repeating task just ticked), focus (a data-focus key to focus after the
+// is open), subDraft (the subtask being typed in it), rolledId (a repeating task just ticked), focus (a data-focus key to focus after the
 // next render), select (select the edited text then), rendering (true while the list is rebuilt).
 export function taskRow(task, ctx) {
   const { store, ui, render, now } = ctx;
@@ -39,6 +39,7 @@ export function taskRow(task, ctx) {
   const open = ui.openId === task.id;
   const toggleTray = () => {
     ui.openId = open ? null : task.id;
+    ui.subDraft = '';
     ui.focus = `more:${task.id}`;
     render();
   };
@@ -192,13 +193,16 @@ function tray(task, ctx, editable, toggleTray) {
 
   const subAdd = el('input', {
     type: 'text',
+    value: ui.subDraft,
     placeholder: 'Add a subtask',
     dir: 'auto',
     maxLength: 300,
     'aria-label': 'Add a subtask',
     dataset: { focus: `sub-add:${task.id}` },
+    oninput: () => { ui.subDraft = subAdd.value; },
     onkeydown: e => {
       if (e.key !== 'Enter' || !subAdd.value.trim()) return;
+      ui.subDraft = '';
       ui.focus = `sub-add:${task.id}`;
       update(s => { addSubtask(s, task.id, subAdd.value); });
     },
@@ -267,6 +271,7 @@ function tray(task, ctx, editable, toggleTray) {
         dataset: { focus: `delete:${task.id}` },
         onclick: () => {
           ui.openId = null;
+          ui.subDraft = '';
           update(s => deleteTask(s, task.id, Date.now()));
         },
       })));

@@ -8,6 +8,7 @@ import { defaultLayout, normalizeLayout, normalizeLayouts } from './layout.js';
 import { cleanWatched } from './marvel.js';
 import { cleanCountdowns } from './countdown.js';
 import { cleanCalendars } from './gcal.js';
+import { mergeState, same } from './merge.js';
 
 export const DEFAULT_PREFS = {
   theme: 'dark',
@@ -226,11 +227,23 @@ export function pickAdapter() {
     return {
       get: async key => local.get(key),
       set: async (key, value) => local.set(key, value),
+      // fn(key) when another tab saves 'state' or 'wallpaper'.
+      watch(fn) {
+        addEventListener('storage', e => { if (e.key?.startsWith('newtab:')) fn(e.key.slice(7)); });
+      },
     };
   }
   return {
     get: async key => (await area.get(key))[key],
     set: (key, value) => area.set({ [key]: value }),
+    // fn(key) when any tab, this one too, saves 'state' or 'wallpaper'; fn('token') when another
+    // one saves the token.
+    watch(fn) {
+      chrome.storage.onChanged.addListener((changes, name) => {
+        if (name === 'local') Object.keys(changes).forEach(fn);
+      });
+      addEventListener('storage', e => { if (e.key === TOKEN_KEY) fn('token'); });
+    },
     // The GitHub token, in this extension's own localStorage rather than chrome.storage: the
     // content scripts that run on other sites (content/chat.js, content/site-frame.js) can read
     // chrome.storage.local, but not this page's localStorage. null when none was ever saved here.
@@ -273,13 +286,29 @@ export function pickAdapter() {
   };
 }
 
+// Several new tabs can be open at once, each with the whole state in memory. When one saves, the
+// others read what it saved and merge it into theirs (merge.js), and every save first reads and
+// merges the same way, so no tab saves over what another one added.
 export function createStore(adapter) {
   let state = defaultState();
   let wallpaper = null;   // the uploaded wallpaper; null until it has been read
   let wallpaperRead = null;
   let timer = null;
   let pending = null;
-  let edited = false;
+  let loaded = false;
+  // The state last in common with storage, as JSON (this tab goes on changing its own): what
+  // tells this tab's changes from another's.
+  let base = null;
+  let lastRaw = null;     // what was last read, if nothing was saved here since: no need to take it again
+  let dirty = false;      // something here isn't saved yet
+  let writes = 0;
+  let held = false;       // the pointer is down (see hold): changes from other tabs wait
+  let saveDue = false;    // what waited for it: a save, or a look at what another tab saved
+  let pullDue = false;
+  // Each open tab stays on its own group. The saved activeGroupId, the one a new tab opens on, is
+  // the last one picked: this tab writes its own only when it was picked here.
+  let savedGroup = null;
+  let seenGroup = null;   // this tab's group when it last saved or loaded
   // The token as last read or written (adapter.token), so a tab writes it only when it changed it
   // here: a tab opened before another one saved a token mustn't put back its own empty one.
   let savedToken = '';
@@ -287,28 +316,31 @@ export function createStore(adapter) {
 
   // A saved state, validated, with the token put back from where it's kept. A token still inside
   // the state (saved before it moved, or outside the extension) is used if there's none apart,
-  // and `moved` says the state needs saving again without it.
-  let moved = false;
-  function revive(raw) {
-    const s = normalizeState(raw);
-    if (s.prefs.github.token) moved = true;
+  // and the state then needs saving again without it.
+  function start(raw) {
+    lastRaw = raw;
+    state = normalizeState(raw);
+    dirty = !!state.prefs.github.token;
     const kept = adapter.token?.get() ?? null;
-    if (kept !== null) s.prefs.github.token = kept;
+    if (kept !== null) state.prefs.github.token = kept;
     savedToken = kept ?? '';
-    return s;
+    seenGroup = savedGroup = state.activeGroupId;
+    base = JSON.stringify(toSave());
   }
 
-  function moveToken() {
-    if (!moved) return;
-    moved = false;
-    pending = save();
+  // The state as it is saved: without the token, and with the group new tabs open on.
+  function toSave() {
+    const own = state.activeGroupId !== seenGroup || !state.groups.some(g => g.id === savedGroup);
+    return { ...withoutToken(state), activeGroupId: own ? state.activeGroupId : savedGroup };
   }
 
   const snapshot = keys => Object.fromEntries(keys.map(k => [k, JSON.stringify(state[k])]));
 
-  function notify(changed) {
+  // remote is set when the change came from another tab: { base, theirs }, the saved states before
+  // and after it, or {} for a token.
+  function notify(changed, remote = null) {
     for (const sub of subs) {
-      if (!sub.keys || sub.keys.some(k => changed.includes(k))) sub.fn(state, changed);
+      if (!sub.keys || sub.keys.some(k => changed.includes(k))) sub.fn(state, changed, remote);
     }
   }
 
@@ -331,46 +363,145 @@ export function createStore(adapter) {
     if (b.useUpload && b.showImage && wallpaper === null) readWallpaper();
   }
 
-  function save() {
+  // Saves this tab's state as it is.
+  async function write() {
     const token = state.prefs.github.token;
     if (adapter.token && token !== savedToken) {
       adapter.token.set(token);
       savedToken = token;
     }
-    const saved = withoutToken(state);
+    const saved = toSave();
+    const before = base;
+    const n = ++writes;
+    lastRaw = null;
+    base = JSON.stringify(saved);
+    savedGroup = saved.activeGroupId;
+    seenGroup = state.activeGroupId;
+    dirty = false;
     adapter.cache?.(saved);
-    return adapter.set('state', saved);
+    try {
+      await adapter.set('state', saved);
+    } catch (err) {
+      console.warn('Could not save.', err);
+      if (n !== writes) return;
+      base = before;   // storage still has the state from before: this tab's changes are still its own
+      dirty = true;
+    }
+  }
+
+  // Reads what's saved and merges it in. False when that has to wait for the pointer.
+  async function pull() {
+    for (;;) {
+      if (held) {
+        pullDue = true;
+        return false;
+      }
+      const n = writes;
+      let raw;
+      try {
+        await pending;
+        raw = await adapter.get('state');
+      } catch {
+        return true;
+      }
+      if (raw === undefined) return true;
+      if (n !== writes) continue;   // saved here meanwhile: this may be from before that
+      if (held) continue;
+      takeIn(raw);
+      return true;
+    }
+  }
+
+  function takeIn(raw) {
+    const from = JSON.parse(base);
+    if (same(from, raw) || same(lastRaw, raw)) return;   // this tab's own save, mostly
+    lastRaw = raw;
+    const theirs = normalizeState(raw);
+    const inline = theirs.prefs.github.token;
+    theirs.prefs.github.token = '';
+
+    const next = dirty ? normalizeState(mergeState(from, toSave(), theirs)) : withoutToken(theirs);
+    const kept = adapter.token?.get() ?? null;
+    const mine = state.prefs.github.token;
+    const changedHere = mine !== savedToken;
+    next.prefs.github.token = changedHere ? mine : kept ?? (mine || inline);
+    if (kept !== null && !changedHere) savedToken = kept;
+
+    const picked = state.activeGroupId !== seenGroup;
+    if (next.groups.some(g => g.id === state.activeGroupId)) next.activeGroupId = state.activeGroupId;
+    else next.activeGroupId = theirs.activeGroupId;
+    if (!picked || next.activeGroupId !== state.activeGroupId) seenGroup = next.activeGroupId;
+    savedGroup = theirs.activeGroupId;
+    base = JSON.stringify(theirs);
+
+    // Untouched keys keep their objects. With nothing unsaved here, only what the other tab
+    // changed is taken: validating may tidy what this tab still has as typed.
+    const prefsToo = next.prefs.github.token !== mine;
+    const changed = KEYS.filter(k => !same(state[k], next[k])
+      && (dirty || k === 'activeGroupId' || (k === 'prefs' && prefsToo) || !same(from[k], raw[k])));
+    for (const k of changed) state[k] = next[k];
+    // Unsaved still: what the merge kept from here, or a token to move out of the state.
+    if (inline) dirty = true;
+    else if (dirty) dirty = !same(toSave(), theirs) || state.prefs.github.token !== savedToken;
+    if (dirty) scheduleSave();
+    if (!changed.length) return;
+    notify(changed, { base: from, theirs });
+    if (changed.includes('prefs')) readWallpaperIfShown();
+  }
+
+  // Another tab saved a token, or Reset everything cleared it.
+  function takeToken() {
+    const kept = adapter.token?.get() ?? null;
+    if (kept === null || state.prefs.github.token !== savedToken || kept === savedToken) return;
+    savedToken = kept;
+    state.prefs.github.token = kept;
+    notify(['prefs'], {});
+  }
+
+  // Another tab's wallpaper, unless this tab hasn't needed one yet.
+  async function takeWallpaper() {
+    if (wallpaper === null) {
+      if (wallpaperRead) await wallpaperRead;
+      else return;
+    }
+    const v = await adapter.get('wallpaper').then(str, () => wallpaper);
+    if (v === wallpaper) return;
+    wallpaper = v;
+    wallpaperRead = Promise.resolve(v);
+    notify(['wallpaper']);
+  }
+
+  function heard(key) {
+    if (key === 'state') {
+      if (loaded) pull();
+      else pullDue = true;
+    } else if (key === 'token') {
+      if (loaded) takeToken();
+    } else if (key === 'wallpaper') {
+      takeWallpaper();
+    }
+  }
+
+  async function save() {
+    if (!await pull()) saveDue = true;
+    else if (dirty) await (pending = write());
   }
 
   function scheduleSave() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      pending = save();
+      save();
     }, 200);
   }
 
-  // chrome.storage is the source of truth. If it disagrees with the localStorage copy the page
-  // started from (only after a failed copy, or an older version of the extension saving), its
-  // state replaces the copy, unless something was edited in the meantime.
+  // chrome.storage is the source of truth: whatever it has that the localStorage copy the page
+  // started from didn't is merged in, and the copy brought up to date.
   async function verify() {
-    let fresh;
-    try {
-      fresh = await adapter.get('state');
-    } catch {
-      return;
-    }
-    if (fresh === undefined || edited) return;
-    const next = revive(fresh);
-    if (JSON.stringify(next) === JSON.stringify(state)) {
-      moveToken();
-      return;
-    }
-    state = next;
-    adapter.cache?.(withoutToken(state));
-    moveToken();
-    notify([...KEYS]);
-    readWallpaperIfShown();
+    const before = base;
+    await pull();
+    if (base !== before) adapter.cache?.(toSave());
+    if (dirty) scheduleSave();
   }
 
   return {
@@ -379,18 +510,24 @@ export function createStore(adapter) {
     // waited for.
     async load() {
       const cached = adapter.cached?.();
+      adapter.watch?.(heard);
       if (cached !== undefined) {
-        state = revive(cached);
-        moveToken();
+        start(cached);
+        loaded = true;
         verify();
       } else {
         try {
-          state = revive(await adapter.get('state'));
-          adapter.cache?.(withoutToken(state));
-          moveToken();
+          start(await adapter.get('state'));
+          adapter.cache?.(toSave());
         } catch (err) {
           console.warn('Saved state unreadable, starting from defaults.', err);
-          state = defaultState();
+          start(null);
+        }
+        loaded = true;
+        if (dirty) scheduleSave();
+        if (pullDue) {
+          pullDue = false;
+          pull();
         }
       }
       readWallpaperIfShown();
@@ -417,12 +554,13 @@ export function createStore(adapter) {
       const after = snapshot(keys);
       const changed = keys.filter(k => before[k] !== after[k]);
       if (!changed.length) return;
-      edited = true;
+      dirty = true;
       scheduleSave();
       notify(changed);
       if (changed.includes('prefs')) readWallpaperIfShown();
     },
 
+    // Replaces everything, in every open tab: saved straight away, without merging.
     // The GitHub token stays unless keepToken is false (Reset everything): a backup carries none,
     // and one written into a file by hand isn't taken.
     replace(next, { keepToken = true } = {}) {
@@ -430,8 +568,10 @@ export function createStore(adapter) {
       state = normalizeState(next);
       state.prefs.github.token = keepToken ? token : '';
       if (!keepToken) savedToken = null;   // written even if this tab never had one: another tab may have saved it
-      edited = true;
-      scheduleSave();
+      seenGroup = null;   // its group is the one new tabs open on
+      clearTimeout(timer);
+      timer = null;
+      pending = write();
       notify([...KEYS]);
       readWallpaperIfShown();
     },
@@ -453,14 +593,30 @@ export function createStore(adapter) {
       return () => subs.delete(sub);
     },
 
+    // While held (a drag, a press), what other tabs save waits, so nothing moves under the pointer.
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      if (held) return;
+      const [savesNow, pullsNow] = [saveDue, pullDue];
+      saveDue = pullDue = false;
+      if (savesNow) save();
+      else if (pullsNow) pull();
+    },
+
+    // Looks at what's saved now: a tab that was frozen may not have heard of it.
+    refresh: () => pull(),
+
+    // Saves what isn't saved yet, for a tab about to go: at once, since there may be no time to
+    // read and merge first.
     async flush() {
-      if (timer) {
+      if (dirty) {
         clearTimeout(timer);
         timer = null;
-        await save();
-      } else if (pending) {
-        await pending;
+        saveDue = false;
+        pending = write();
       }
+      await pending;
     },
   };
 }

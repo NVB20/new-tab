@@ -817,30 +817,16 @@ export function setupOnboarding(store, canvas, ctx) {
     if (open) card.dataset.pos = placement();
   }
 
-  // Setup finished in another tab: take that tab's page and close this card quietly.
-  function fromOtherTab(state) {
-    if (!open || state?.onboarding?.done !== true) return;
-    finish({ quiet: true });
-    store.replace(state);
-  }
-  const onChromeChange = (changes, area) => {
-    if (area === 'local' && changes.state) fromOtherTab(changes.state.newValue);
-  };
-  const onStorage = e => {
-    if (e.key !== 'newtab:state' || !e.newValue) return;
-    try {
-      fromOtherTab(JSON.parse(e.newValue));
-    } catch {
-      // not a state this page wrote
-    }
-  };
+  // Setup finished in another tab: this one has that tab's page by now (store.js merges it in), so
+  // its card just closes.
+  store.subscribe((state, changed, remote) => {
+    if (remote && open && state.onboarding.done) finish({ quiet: true });
+  }, ['onboarding']);
 
   function listen(on) {
     const method = on ? 'addEventListener' : 'removeEventListener';
     globalThis[method]('keydown', onKey);
     globalThis[method]('resize', onResize);
-    if (hasChrome) chrome.storage.onChanged[on ? 'addListener' : 'removeListener'](onChromeChange);
-    else globalThis[method]('storage', onStorage);
     if (on) classes.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     else classes.disconnect();
   }

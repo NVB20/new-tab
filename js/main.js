@@ -94,8 +94,21 @@ document.addEventListener('keydown', e => {
 // Save pending edits (e.g. notes typed just now) before the tab goes away.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') store.flush();
+  else store.refresh();   // a frozen tab may have missed what others saved
 });
 addEventListener('pagehide', () => store.flush());
+addEventListener('pageshow', e => { if (e.persisted) store.refresh(); });
+
+// What other tabs save waits while the pointer is down or dragging something, so nothing is
+// redrawn under it. The release waits a moment for the click or drop it ends in. No pointer moves
+// during a drag and drop, so one that moves with no button down means whatever it was is over.
+const letGo = () => setTimeout(() => store.hold(false));
+for (const type of ['pointerdown', 'dragstart']) addEventListener(type, () => store.hold(true), true);
+for (const type of ['pointerup', 'dragend', 'drop']) addEventListener(type, letGo, true);
+addEventListener('blur', letGo);
+addEventListener('change', e => { if (e.target.matches?.('select')) letGo(); }, true);   // its list takes the pointerup
+addEventListener('pointercancel', e => { if (e.pointerType !== 'mouse') letGo(); }, true);
+addEventListener('pointermove', e => { if (!e.buttons) store.hold(false); }, true);
 
 document.body.classList.add('ready');
 

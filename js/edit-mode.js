@@ -5,8 +5,9 @@
 import { el, icon, confirmDialog, alertDialog, showMenu } from './ui.js';
 import {
   TYPES, COLS, ROWS, copyById, copyTitle, countOf, fits, firstFree, addCopy, duplicateCopy, removeCopy, moveCopy, resetLayout, prefsSection,
-  swapPlan, swapCopy, activeLayout, ownLayout, isStack, minOf, stackOrder, stackProblem, stackCopy, unstackCopy, plannedCopy, STACK_MAX,
+  swapPlan, swapCopy, activeLayout, ownLayout, isStack, minOf, stackOrder, stackProblem, stackCopy, unstackCopy, plannedCopy, STACK_MAX, normalizeLayout,
 } from './layout.js';
+import { mergeLayout } from './merge.js';
 import { gridArea } from './canvas.js';
 import { createPreview } from './widget-preview.js';
 
@@ -522,8 +523,15 @@ export function setupEditMode(store, canvas, ctx) {
   }
 
   canvas.onFrame(frame => { if (active) decorate(frame); });
-  store.subscribe(state => {
+  store.subscribe((state, changed, remote) => {
     if (!active) return;
+    // What another tab changed goes into the layout Cancel brings back too: Cancel undoes only
+    // what was done here.
+    if (remote?.base) {
+      const saved = s => (snapshot.scope === 'main' ? s.prefs.layout : s.prefs.layouts?.[snapshot.scope]);
+      const theirs = saved(remote.theirs);
+      if (theirs) snapshot.layout = normalizeLayout(mergeLayout(saved(remote.base), snapshot.layout, theirs), state);
+    }
     // Another tab showing another layout: Layout mode ends, keeping the changes made so far
     // (Cancel would put one tab's layout back into another).
     if (scopeOf(state) !== snapshot.scope) {
