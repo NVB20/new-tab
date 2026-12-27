@@ -1,7 +1,7 @@
 # Smarter Jump: quick-add, answers and page commands in Ctrl+K
 
 Date: 2026-12-27
-Status: approved; plan in [2026-12-27-smarter-jump.md](../plans/2026-12-27-smarter-jump.md)
+Status: built; plan in [2026-12-27-smarter-jump.md](../plans/2026-12-27-smarter-jump.md)
 
 Jump finds things. It will also do things: add a task, a note or a timer, work out a sum, convert
 units and currencies, and run the page's own commands. All in the same box, recognised from what's

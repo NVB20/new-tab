@@ -65,7 +65,7 @@ Rather do it yourself? See [Install by hand](#install-by-hand).
 | **Clock** | One UI–style faces, from a slim classic clock to big stencil digits, stacked or on one line. |
 | **Tasks and notes** | A to-do list with importance flags, due dates, repeats, subtasks, Today / Upcoming / High views, search, quick-add shorthand and a week of finished-task history, and a notes pad. |
 | **Search bar and AI chats** | Search Google, or type a message that runs in a new chat on Claude, ChatGPT or Gemini. Ctrl+Space to type; a widget of its own that you place in Layout mode. Also a Claude box widget. |
-| **Jump** | Ctrl+K searches tiles, open tabs, bookmarks, history and recently closed tabs. |
+| **Jump** | Ctrl+K searches tiles, open tabs, bookmarks, history and recently closed tabs, adds tasks, notes and timers, answers sums and conversions, and runs commands such as `dark theme`. |
 | **Sidebar** | Chrome bookmarks, the last week of history and recently closed tabs. |
 | **Background** | An animated ASCII field that reacts to the mouse, a plain colour (Chrome's greys or any other), or your own wallpaper. |
 | **Backup and import** | One-file backups, and an importer for Speed Dial 2 exports. |
@@ -668,7 +668,14 @@ tiles and the rest.
   the tabs adds one. Drag tabs to reorder. Right-click one to give it
   [its own layout](#a-tab-with-its-own-layout).
 - **Jump:** **Ctrl+K** or **/** (or the search icon). Searches tiles, open tabs, bookmarks, history
-  and recently closed tabs. ↑ ↓ to pick, Enter to open, Ctrl+Enter for a new tab.
+  and recently closed tabs. ↑ ↓ to pick, Enter to open, Ctrl+Enter for a new tab. It also does things:
+  - **Add:** `task call the bank tomorrow !high` (the Tasks shorthand), `note gate code 4417`,
+    `timer 25m tea` (a bare number is minutes), `stopwatch run`. A message offers **Undo**;
+    Ctrl+Enter keeps Jump open to add another.
+  - **Answers:** sums (`18% of 450`, `(12+7)*3`), units (`5 miles in km`, `70f in c`) and
+    currencies by code or symbol (`120 usd in ils`, `$120 in ₪`). Enter copies the result.
+  - **Commands:** `dark theme`, `edit layout`, `preferences backup`, `sidebar`, `go to` and a tab's
+    name.
 - **Sidebar:** the panel icon in the header: Chrome bookmarks, the last week of history and
   recently closed tabs.
 - **Tasks:** type in the add bar and press Enter; tick to finish. Shorthand at the end of the text
@@ -725,6 +732,7 @@ list the coin), and are sent the same thing:
 | Markets (indexes, commodities) | `quote.cnbc.com` and `ts-api.cnbc.com` (public quotes and charts) [`query1.finance.yahoo.com`] | every 30 s while visible; sparklines every 5 min |
 | Markets (found symbols, currency pairs) | `query1.finance.yahoo.com` (public quotes and today's charts) [`quote.cnbc.com` and `ts-api.cnbc.com` for US tickers; `api.frankfurter.dev`, `data-api.ecb.europa.eu`, then currency-api on `cdn.jsdelivr.net` or `currency-api.pages.dev` for pairs] | every 30 s while visible; the backup rates once an hour |
 | Markets search | `query1.finance.yahoo.com`: what you type in the search box in ✎ | 300 ms after you stop typing |
+| Jump (currencies) | `query1.finance.yahoo.com`: the two currencies you convert between, never the amount [`api.frankfurter.dev`, `data-api.ecb.europa.eu`, then currency-api on `cdn.jsdelivr.net` or `currency-api.pages.dev`] | 300 ms after you stop typing a conversion, at most once a minute per pair |
 | Economic calendar | `economic-calendar.tradingview.com` (the releases of the USA, the Eurozone and Israel from yesterday to 9 days on) [`nfs.faireconomy.media`, ForexFactory's weekly feed] | every 15 min while visible, every minute while a release shown is due (hourly from `nfs.faireconomy.media`) |
 | GitHub | `api.github.com`, and `github.com` for the heatmap [`github-contributions-api.jogruber.de`, with your username] | once an hour, or when you press Refresh |
 | Sports (NBA, NFL, soccer) | `site.api.espn.com` (schedules, scores) [`site.web.api.espn.com`]; team logos from `a.espncdn.com` | every 6 hours; every 30 s while one of your games is on |
@@ -761,9 +769,9 @@ run script (`javascript:`, `data:`) or a wallpaper that's a link.
   in a tab. A link to another site loads in the widget only if that site allows it. The page's
   shortcuts (Ctrl+K, …) don't work while the site has the cursor; click outside it first.
 - No sync between computers; use a backup file to move your setup.
-- Timers: a new tab left open from before doesn't see a timer started in another tab, and if
-  you then change something in that old tab it saves its own list over the new one. Open a fresh
-  new tab after starting a timer elsewhere.
+- Timers, tasks and notes: a new tab left open from before doesn't see what another tab added (from
+  Jump or a widget), and if you then change anything in that old tab it saves its own lists over the
+  new ones. Open a fresh new tab after adding something elsewhere.
 - Sports: ESPN's site API is public but unofficial and can change without notice; its web host
   serves the same API, so a change reaches both. The widget then keeps the last schedule it had
   and says ESPN is unreachable. F1 "live" follows the timetable, not live timing (there is no free

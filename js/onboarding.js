@@ -50,7 +50,7 @@ const MARKETS = [
 ];
 const MESSI = [['soccer:20232', 'Inter Miami'], ['soccer:202', 'Argentina'], ['f1', 'F1']];
 const MOVES = [
-  { key: 'jump', keys: ['Ctrl', 'K'], title: 'Jump', text: 'Find any tile, open tab, bookmark or page you’ve visited.' },
+  { key: 'jump', keys: ['Ctrl', 'K'], title: 'Jump', text: 'Find any tile, open tab, bookmark or page you’ve visited, or type “task call mom” to add a task.' },
   { key: 'search', keys: ['Ctrl', 'Space'], title: 'Search bar', text: 'Type a search, or a message for Claude, from anywhere on the page.' },
   { key: 'layout', keys: ['Right-click'], title: 'Layout mode', text: 'Right-click empty space to move, resize, add or remove widgets.' },
 ];
