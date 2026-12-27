@@ -62,4 +62,8 @@ export const ABOUT = {
     tagline: 'Timers, stopwatches and days to go',
     about: 'A timer for the oven, a stopwatch for a run, or the days to go until a date, like a trip or a birthday. ✎ lists them all and picks the one this copy shows; confetti and a notification when a timer or a date ends.',
   },
+  calc: {
+    tagline: 'Sums, loans and returns',
+    about: 'A keypad for sums, and forms for money: a loan or savings plan, how much of each payment is interest, what an investment returns, margins, simple interest, effective rates and days between dates. Pick one from its title.',
+  },
 };

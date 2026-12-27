@@ -17,6 +17,7 @@ import { mountWeather } from './weather-widget.js';
 import { mountCountdown } from './countdown-widget.js';
 import { mountEcon } from './econ-widget.js';
 import { mountGcal } from './gcal-widget.js';
+import { mountCalc } from './calc-widget.js';
 
 const MOUNTS = {
   clock: mountClock,
@@ -34,6 +35,7 @@ const MOUNTS = {
   countdown: mountCountdown,
   econ: mountEcon,
   gcal: mountGcal,
+  calc: mountCalc,
 };
 
 export const WIDGETS = Object.fromEntries(Object.entries(TYPES).map(([type, t]) => [type, { ...t, mount: MOUNTS[type] }]));

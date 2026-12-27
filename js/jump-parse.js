@@ -4,9 +4,9 @@
 
 import { parseTask } from './task-parse.js';
 import { MAX_DURATION } from './countdown.js';
+import { evaluate } from './sums.js';
 
 const MAX_TEXT = 300;    // as the Tasks add bar
-const MAX_MATHS = 200;   // longer text is never read as a sum, so brackets can't nest deep
 const MAX_COMMANDS = 5;
 
 export function parseJump(input, now, currencies = knownCurrencies()) {
@@ -112,81 +112,12 @@ function convert(n, a, b) {
 
 const DATE = /^\d{1,4}([-/.])\d{1,2}\1\d{1,4}$/;
 const LEADING_ZERO = /(?:^|[^\d.,])0\d/;   // a phone number, say
-const TOKEN = /\s*(?:((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)|(of)\b|([-+*/^()%×÷−]))/iy;
-const SAME = { '×': '*', '÷': '/', '−': '-' };
 
-function tokens(text) {
-  const out = [];
-  TOKEN.lastIndex = 0;
-  while (TOKEN.lastIndex < text.length) {
-    const m = TOKEN.exec(text);
-    if (!m) return null;
-    out.push(m[1] ? Number(m[1].replaceAll(',', '')) : m[2] ? 'of' : SAME[m[3]] ?? m[3]);
-  }
-  return out;
-}
-
-// Each level returns { v, pct }: pct marks a percentage standing alone, which + and - take of
-// what's before them (450 + 18% is 531).
+// A number on its own isn't a sum.
 function sum(text) {
-  if (!text || text.length > MAX_MATHS || DATE.test(text) || LEADING_ZERO.test(text)) return null;
-  const list = tokens(text);
-  if (!list) return null;
-  let at = 0;
-  let operations = 0;
-  const take = (...ops) => (ops.includes(list[at]) ? list[at++] : null);
-  const fail = () => { throw new SyntaxError('Not a sum'); };
-
-  function added() {
-    let left = multiplied();
-    for (let op; (op = take('+', '-'));) {
-      operations++;
-      const right = multiplied();
-      const by = right.pct ? left.v * right.v : right.v;
-      left = { v: op === '+' ? left.v + by : left.v - by };
-    }
-    return left;
-  }
-  function multiplied() {
-    let left = signed();
-    for (let op; (op = take('*', '/', 'of'));) {
-      if (op === 'of' && !left.pct) fail();
-      operations++;
-      const right = signed();
-      left = { v: op === '/' ? left.v / right.v : left.v * right.v };
-    }
-    return left;
-  }
-  function signed() {
-    if (!take('-')) return power();
-    const { v, pct } = signed();
-    return { v: -v, pct };
-  }
-  function power() {
-    const base = percent();
-    if (!take('^')) return base;
-    operations++;
-    return { v: base.v ** signed().v };
-  }
-  function percent() {
-    const n = single();
-    return take('%') ? { v: n / 100, pct: true } : { v: n };
-  }
-  function single() {
-    if (typeof list[at] === 'number') return list[at++];
-    if (!take('(')) fail();
-    const { v } = added();
-    if (!take(')')) fail();
-    return v;
-  }
-
-  try {
-    const { v } = added();
-    return at === list.length && operations ? answer(v) : null;
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
+  if (DATE.test(text) || LEADING_ZERO.test(text)) return null;
+  const r = evaluate(text);
+  return r?.operations ? answer(r.value) : null;
 }
 
 // ---- answers ----

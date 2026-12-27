@@ -1081,6 +1081,95 @@ body.has-wallpaper .searchbar { background: color-mix(in srgb, var(--surface) 90
   .cd-fill { transition: none; }
 }
 
+/* ---------- Calculator (type calc) ---------- */
+
+.widget-root > .widget-calc { display: flex; flex-direction: column; overflow: hidden; }
+.calc-mode {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 8px;
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.calc-mode:hover { background: var(--hover); }
+:is(.calc-mode, .calc-key, .calc-solve, .calc-sign):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calc-mode > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calc-mode > .icon:last-child { margin-left: -4px; color: var(--muted); }
+.calc-body { flex: 1; min-height: 0; overflow: hidden auto; }
+.calc-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The keypad fills the widget; a short one drops the row of brackets, powers and roots. */
+.widget-calc[data-mode="comp"] .calc-body { container-type: size; }
+.calc-pad { height: 100%; display: flex; flex-direction: column; gap: 6px; }
+.calc-screen { flex: none; min-width: 0; }
+.calc-line { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 20px; }
+.calc-above { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calc-copy { flex: none; width: 22px; height: 22px; border-radius: 6px; }
+.calc-copy:disabled { visibility: hidden; }
+.calc-display {
+  width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 32px; font-weight: 300;
+  line-height: 1.2; letter-spacing: -0.02em; text-align: right; font-variant-numeric: tabular-nums;
+}
+.calc-display::placeholder { color: var(--muted); opacity: 0.6; }
+.calc-display.long { font-size: 24px; }
+.calc-display.longer { font-size: 18px; line-height: 2.13; }
+.calc-shake { animation: calc-shake 0.3s; }
+@keyframes calc-shake { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+.calc-keys { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(20px, 1fr); gap: 4px; }
+.calc-key { min-width: 0; padding: 0; border: 0; border-radius: 8px; background: var(--hover); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.calc-key:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.calc-key:active { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.calc-op { color: var(--accent); background: none; }
+.calc-equals { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.calc-equals:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+@container (max-height: 208px) { .calc-extra { display: none; } }
+@container (max-height: 190px) {
+  .calc-pad { gap: 2px; }
+  .calc-line { height: 16px; }
+  .calc-display, .calc-display.long { font-size: 20px; }
+  .calc-keys { gap: 2px; }
+  .calc-key { font-size: 13px; }
+}
+
+/* The financial modes: a label, a number, and its ± and = buttons. */
+.calc-form { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
+.calc-row { display: flex; align-items: center; gap: 4px; }
+.calc-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.calc-num {
+  width: 46%; min-width: 0; padding: 4px 7px; border: 1px solid var(--border); border-radius: 7px; background: var(--hover); color: var(--text);
+  font: inherit; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums;
+}
+.calc-num:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calc-num.solved { color: var(--accent); font-weight: 600; background: var(--accent-soft); border-color: transparent; }
+.calc-num[aria-invalid="true"] { border-color: var(--danger); }
+.calc-date { padding: 3px 4px; font-size: 12.5px; }
+.calc-weekday { flex: none; width: 26px; font-size: 11.5px; color: var(--muted); }
+.calc-solve, .calc-sign { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.calc-solve:hover, .calc-sign:hover { background: var(--hover); color: var(--text); }
+.calc-solve[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.calc-solve:disabled { opacity: 0.35; cursor: default; }
+.calc-remove { flex: none; width: 24px; height: 24px; border-radius: 6px; }
+.calc-add { align-self: flex-start; padding: 3px 10px; font-size: 12.5px; }
+.calc-terms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+.calc-small { min-width: 0; font-size: 11.5px; color: var(--muted); }
+.calc-small > span { display: block; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calc-small > .calc-num { width: 100%; }
+.calc-choice { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.calc-results { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--border); font-size: 13px; }
+.calc-results > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.calc-results dt { min-width: 0; color: var(--muted); }
+.calc-results dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc-note { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--accent); }
+.calc-form > .widget-note { margin-top: 4px; }
+@container (max-width: 240px) {
+  .calc-terms { grid-template-columns: 1fr; }
+  .calc-weekday { display: none; }
+}
+@media (max-width: 900px) {
+  .widget-calc[data-mode="comp"] .calc-body { container-type: normal; }
+  .calc-keys { grid-auto-rows: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calc-shake { animation: none; }
+}
+
 /* ---------- Economic calendar ---------- */
 
 /* The week by day. A row: the time, the market, the importance dots, the title, and on the right

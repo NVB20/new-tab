@@ -11,6 +11,7 @@ import { SHOWS as MARVEL_SHOWS } from './marvel.js';
 import { cleanWeather } from './weather.js';
 import { cleanEcon, marketsSummary } from './econ.js';
 import { cleanGcal } from './gcal.js';
+import { cleanCalc } from './finance.js';
 
 export const COLS = 12;
 export const ROWS = 12;
@@ -116,6 +117,12 @@ export const TYPES = {
     label: 'Timers', icon: 'hourglass', size: [3, 3], min: [2, 2], max: 3, prefs: null,
     defaults: () => ({ show: 'next' }),
     clean: s => ({ show: str(s.show, 'next').slice(0, 40) || 'next' }),
+  },
+  // mode: the keypad or a financial mode; the rest is each one's numbers (finance.js).
+  calc: {
+    label: 'Calculator', icon: 'calculator', size: [3, 5], min: [2, 4], max: 2, prefs: null,
+    defaults: () => cleanCalc({}),
+    clean: s => cleanCalc(s),
   },
 };
 
@@ -337,7 +344,7 @@ export const stackOrder = widgets => [...widgets].sort((a, b) => a.y - b.y || a.
 
 // The clock column, top to bottom. Marvel goes here: the other column's four minimums already
 // take all 12 rows.
-const NEAR = { clock: 4, weather: 4, gcal: 5, countdown: 3, tasks: 4, notes: 4, claude: 2, marvel: 6 };
+const NEAR = { clock: 4, weather: 4, gcal: 5, countdown: 3, tasks: 4, notes: 4, claude: 2, marvel: 6, calc: 5 };
 const FAR = { markets: 5, econ: 5, github: 7, sports: 5, website: 6 };   // the other column
 // Types that came after both columns' minimums filled all 12 rows: one goes in the other column
 // when its own is full, and is left out when both are. The first moves first, so Weather keeps
@@ -345,9 +352,11 @@ const FAR = { markets: 5, econ: 5, github: 7, sports: 5, website: 6 };   // the 
 const SPARE = ['countdown', 'gcal', 'weather', 'econ'];
 const fitsColumn = types => types.reduce((n, t) => n + TYPES[t].min[1], 0) <= ROWS;
 
-// The types each column takes: a spare that doesn't fit in its own column moves to the other.
+// The types each column takes: a spare that doesn't fit in its own column moves to the other. The
+// calculator goes last, at the end of the first column with room, so it never costs another type
+// its place.
 function columns(types) {
-  const near = Object.keys(NEAR).filter(t => types.includes(t));
+  const near = Object.keys(NEAR).filter(t => t !== 'calc' && types.includes(t));
   const far = Object.keys(FAR).filter(t => types.includes(t));
   for (const [own, other] of [[near, far], [far, near]]) {
     for (const t of SPARE.filter(s => own.includes(s))) {
@@ -356,6 +365,7 @@ function columns(types) {
       if (fitsColumn([...other, t])) other.push(t);
     }
   }
+  if (types.includes('calc')) [near, far].find(col => fitsColumn([...col, 'calc']))?.push('calc');
   return { near, far };
 }
 

@@ -113,6 +113,7 @@ const ICONS = {
   hourglass: '<path d="M6 3h12M6 21h12"/><path d="M7 3v2.5a5 5 0 0 0 2.4 4.27L12 11.5l2.6-1.73A5 5 0 0 0 17 5.5V3M7 21v-2.5a5 5 0 0 1 2.4-4.27L12 12.5l2.6 1.73A5 5 0 0 1 17 18.5V21"/>',
   stopwatch: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"/>',
   pause: '<path d="M9 5.5v13M15 5.5v13" stroke-width="2.6"/>',
+  calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>',
   more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
 };
 

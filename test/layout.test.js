@@ -887,3 +887,25 @@ test('a tab’s own layout copies stacks with new ids; copyById finds stacked co
   assert.notEqual(z.items[0].id, notes.id);
   assert.equal(z.front, z.items[0].id);
 });
+
+test('Calculator: its limits, and a place that costs no other type its own', () => {
+  assert.equal(TYPES.calc.max, 2);
+  assert.deepEqual(TYPES.calc.min, [2, 4]);
+  assert.equal(prefsSection('calc'), null);
+  assert.equal(TYPES.calc.clean({ mode: 'cash' }).mode, 'cash');
+  assert.equal(byType(defaultLayout(legacy())).calc, undefined);
+
+  const empty = () => ({ cols: COLS, rows: ROWS, widgets: [] });
+  const alone = byType({ widgets: placeDefaults(empty(), ['clock', 'calc', 'tiles']) });
+  assert.deepEqual([alone.calc.x, alone.calc.y, alone.calc.h], [0, alone.clock.h, 5]);
+
+  // Every set of types setup can pick.
+  const all = Object.keys(TYPES).filter(t => t !== 'tiles' && t !== 'calc');
+  for (let bits = 0; bits < 1 << all.length; bits++) {
+    const types = ['tiles', ...all.filter((t, i) => bits & (1 << i))];
+    const columns = widgets => widgets.filter(p => !['calc', 'tiles', 'search'].includes(p.type)).map(p => `${p.type}:${p.x}`).join();
+    const after = placeDefaults(empty(), [...types, 'calc']);
+    assert.equal(columns(after), columns(placeDefaults(empty(), types)), types.join());
+    for (const p of after) assert.ok(p.y + p.h <= ROWS && p.h >= TYPES[p.type].min[1], p.type);
+  }
+});
