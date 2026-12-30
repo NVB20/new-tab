@@ -1,7 +1,8 @@
 // Animated ASCII background in the style of the Claude Code app: faint streaks of letters that
 // drift slowly, brighten softly around the mouse, and ripple outwards from a click on the page.
 // Only cells whose look changed are redrawn, using a pre-rendered glyph atlas, and at rest the
-// loop sleeps on a timer between its 10 drawings a second.
+// loop sleeps on a timer between its 10 drawings a second. A tab nobody is looking at gives its
+// pixels back and draws the same picture again when it's shown.
 
 import { GLYPHS, hash2, streakGrid, streakBlend, streakSway, falloff, ringOffset, level } from './ascii-field.js';
 import { backgroundImage } from './util.js';
@@ -76,6 +77,7 @@ export function mountAsciiBackground(canvas, store) {
   let raf = 0;
   let idleTimer = 0;
   let woken = false;
+  let stale = true;   // the canvas doesn't hold the current picture
   const active = new Set();
   const ripples = [];
 
@@ -147,12 +149,26 @@ export function mountAsciiBackground(canvas, store) {
     chPx = Math.round(CELL_H * dpr);
     cw = cwPx / dpr;
     ch = chPx / dpr;
+    const sizeWas = `${cols}x${rows}`;
     cols = Math.ceil(innerWidth / cw);
     rows = Math.ceil(innerHeight / ch);
     canvas.width = Math.ceil(innerWidth * dpr);
     canvas.height = Math.ceil(innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    if (sizeWas !== `${cols}x${rows}`) newCells();
+    drawn.fill(-2);
+    glow.fill(0);
+    active.clear();
+    ripples.length = 0;
+    buildAtlas(dpr);
+    updateField();
+    stale = false;
+  }
+
+  // Fresh letters for a new grid size. At the same size they're kept, so a tab shown again looks
+  // as it did.
+  function newCells() {
     const n = cols * rows;
     chars = new Uint8Array(n);
     base = new Float32Array(n);
@@ -160,17 +176,13 @@ export function mountAsciiBackground(canvas, store) {
     glow = new Float32Array(n);
     fadeMs = new Float32Array(n);
     blue = new Uint8Array(n);
-    drawn = new Int16Array(n).fill(-2);
+    drawn = new Int16Array(n);
     blend = new Float32Array(n);
     sway = new Float32Array(cols);
-    active.clear();
-    ripples.length = 0;
     for (let i = 0; i < n; i++) {
       chars[i] = Math.floor(hash2(i % cols, Math.floor(i / cols), seed) * GLYPHS.length);
       blend[i] = streakBlend(i % cols, Math.floor(i / cols), seed);
     }
-    buildAtlas(dpr);
-    updateField();
   }
 
   function light(i, strength, decayMs, isBlue = 0) {
@@ -308,6 +320,23 @@ export function mountAsciiBackground(canvas, store) {
     idleTimer = 0;
   }
 
+  // Draws what's missing and runs the loop, but only in a tab that can be seen.
+  function show() {
+    if (!enabled || document.hidden) return;
+    if (stale) layout();
+    if (motion) start();
+  }
+
+  // Gives back the canvas's and the atlas's pixels (several MB per tab).
+  function release() {
+    stop();
+    pointer = null;
+    canvas.width = 0;
+    canvas.height = 0;
+    atlas = null;
+    stale = true;
+  }
+
   function sync() {
     const p = store.get().prefs;
     // Not while an uploaded wallpaper is still being read (null): it's about to cover the page.
@@ -318,7 +347,7 @@ export function mountAsciiBackground(canvas, store) {
     canvas.hidden = !want;
     document.body.classList.toggle('has-pattern', want);
     if (!want) {
-      stop();
+      release();
       enabled = false;
       return;
     }
@@ -327,13 +356,12 @@ export function mountAsciiBackground(canvas, store) {
     enabled = true;
     mode = nextMode;
     motion = nextMotion;
-    if (changed) layout();
-    if (motion) {
-      start();
-    } else {
+    if (changed) stale = true;
+    if (!motion) {
       stop();
       pointer = null;
     }
+    show();
   }
 
   addEventListener('pointermove', e => {
@@ -355,7 +383,14 @@ export function mountAsciiBackground(canvas, store) {
   let resizeTimer = 0;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (enabled) layout(); }, 150);
+    resizeTimer = setTimeout(() => {
+      stale = true;
+      show();
+    }, 150);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) release();
+    else show();
   });
 
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
