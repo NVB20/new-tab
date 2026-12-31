@@ -90,8 +90,19 @@ Open Preferences (☰, top right) → **Backup** → **Import file**, and pick y
 
 ### Updating
 
-Run `git pull` in the folder (or download the ZIP again over it), then press the reload button on
-the extension's card in `chrome://extensions`. Your tiles and settings stay as they are.
+When a newer version is out, the Preferences button (☰) gets a dot, and Preferences → **Updates**
+says which version it is. **Later** hides the dot until the next one.
+
+- **Downloaded as a ZIP:** press **Update now**. Chrome asks for the extension's folder (the one you
+  loaded, with `manifest.json` in it) and whether New Tab may edit files there; the new files are
+  then downloaded from GitHub and put in place. Press **Reload to finish**. Chrome doesn't open some
+  folders this way (e.g. inside `AppData`); then download the ZIP again and copy its files over the
+  old ones.
+- **Cloned with git:** run `git pull` in the folder, then press **Reload to finish** there, or the
+  reload button on the extension's card in `chrome://extensions`.
+
+Your tiles and settings stay as they are. Versions from before 1.1.0 don't look for updates: update
+those by hand once.
 
 Keep the extension in the same folder. Chrome ties your saved data to the folder's location, so a
 copy loaded from somewhere else starts empty. If you need to move it, download a backup first and
@@ -770,6 +781,7 @@ list the coin), and are sent the same thing:
 | Background (a pasted image link) | the host of that link | whenever a new tab opens |
 | Search bar | `google.com`, `claude.ai`, `chatgpt.com` or `gemini.google.com`, opened like any link | only when you press Enter |
 | Website | the site you put in it, exactly as a tab would, with your cookies for that site | whenever a new tab opens, and as you use it |
+| Updates | `raw.githubusercontent.com` (the newest version's number); after **Update now**, `api.github.com` and `raw.githubusercontent.com` for the new files | every 6 hours, when a new tab opens; not when installed from the Chrome Web Store |
 | Google Calendar | `calendar.google.com` (each calendar's secret iCal address you add; another iCal address goes to its own host); no cookies | every 10 min while visible, and once when you add it |
 
 Remove a widget in Layout mode and it stops fetching. Setup's site suggestions read Chrome's
@@ -839,6 +851,18 @@ network cache, tasks, helpers) with Node's built-in runner.
 To preview outside the extension, serve the folder (`python -m http.server 5517`) and open
 `http://127.0.0.1:5517/newtab.html`. Data is then kept in `localStorage`, and the Chrome-only parts
 (sidebar, bookmarks/history in Jump, site icons) show placeholders.
+
+**Releasing:** people with the extension hear about an update when the version on `main` goes up, not
+on every push. With everything committed and pushed:
+
+```
+npm run release            # 1.1.0 → 1.1.1; or: npm run release minor / major
+git push origin main       # this is what announces it
+```
+
+It lists the commits since the last version, runs the tests, raises the version in `manifest.json`
+and `package.json`, and commits that. A Chrome Web Store build must leave out `js/updater.js` (the
+store bans extensions that download their own code).
 
 After editing files, reload the new tab. Changes to `manifest.json` need the extension's reload
 button on `chrome://extensions`.

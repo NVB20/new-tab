@@ -65,7 +65,8 @@ const buttons = [
   ['btn-jump', 'search', openJump],
   ['btn-layout', 'layout', () => layout().then(l => l.toggle())],
   ['btn-sidebar', 'sidebar', () => sidebar().then(s => s.toggle())],
-  ['btn-prefs', 'menu', () => prefs().then(p => p.open())],
+  // With an update waiting (the dot), Preferences opens on it.
+  ['btn-prefs', 'menu', e => prefs().then(p => p.open(e.currentTarget.classList.contains('has-update') ? 'update' : undefined))],
 ];
 for (const [id, iconName, action] of buttons) {
   const button = document.getElementById(id);
@@ -119,5 +120,8 @@ requestAnimationFrame(() => setTimeout(async () => {
   idle(() => {
     [jump, prefs, sidebar].forEach(load => load());
     tidyFrameScript(store);
+    import('./update.js').then(async u => {
+      if (u.canUpdate) u.showBadge(document.getElementById('btn-prefs'), await u.checkUpdate());
+    }).catch(() => {});   // the page works without it
   });
 }));

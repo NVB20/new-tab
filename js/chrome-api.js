@@ -147,7 +147,11 @@ export const extensionId = hasChrome ? c.runtime.id : '';
 // The extension, still running with the permissions it had before the Website widget: Chrome reads
 // new files on every new tab, but a new manifest only when the extension is reloaded.
 export const framingNeedsReload = hasChrome && !canFrameSites;
-export const reloadExtension = () => c.runtime.reload();
+// A reload leaves Chrome's own page in the open new tabs; background.js puts this one back.
+export async function reloadExtension() {
+  await c.storage.local.set({ reloaded: true }).catch(() => {});   // reload all the same
+  c.runtime.reload();
+}
 
 export async function hasSiteAccess(pattern) {
   return canFrameSites && c.permissions.contains({ origins: [pattern] });

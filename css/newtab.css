@@ -207,6 +207,19 @@ body:not(.ready) .canvas { opacity: 0; }
 .icon-btn:hover { background: var(--hover); color: var(--text); }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 body.no-sidebar #btn-sidebar { display: none; }
+/* A newer version is on GitHub, or in the folder waiting for a reload (update.js). */
+.icon-btn.has-update { position: relative; }
+.icon-btn.has-update::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
 
 body.has-wallpaper .topbar :is(.group-tab, .icon-btn) { text-shadow: 0 1px 6px rgb(0 0 0 / 0.5); }
 body.has-wallpaper .topbar .icon { filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.5)); }
@@ -1810,6 +1823,8 @@ body.tiles-card .folder-thumb { background: rgb(0 0 0 / 0.06); }
 .pref-help-title { margin-bottom: 2px; font-weight: 600; color: var(--text); }
 .pref-help ol { margin: 0 0 4px; padding-left: 18px; }
 .pref-help a { color: var(--accent); }
+.pref-help + .pref-help { margin-top: 8px; }
+.pref-update-error { margin: 0 0 10px; color: var(--text); }
 .range-value { color: var(--muted); font-variant-numeric: tabular-nums; }
 /* A GitHub part's ↑ ↓ and switch (Preferences → GitHub). */
 .pref-part { flex: none; flex-wrap: nowrap; gap: 2px; }

@@ -11,8 +11,9 @@ import { placeLabel } from './weather.js';
 import { cityField } from './city-search.js';
 import { iconsFor, addSavedIcons, clearSavedIcons } from './icon-cache.js';
 import { sweep } from './net.js';
-import { hasChrome, clearChatHandoffs } from './chrome-api.js';
+import { hasChrome, clearChatHandoffs, reloadExtension } from './chrome-api.js';
 import { forgetLinks } from './gcal-links.js';
+import { canUpdate, running, checkUpdate, isGitClone, putOff, isPutOff, showBadge, ZIP_URL, CHANGES_URL } from './update.js';
 
 // The GitHub widget's parts as Preferences → GitHub lists them.
 const PART_NAMES = {
@@ -557,6 +558,78 @@ export function setupPrefs(store, { enterLayoutMode = () => {}, runSetup = null 
     ];
   }
 
+  // What the last check found ({ state, latest, … }), and what Update now is doing or ran into.
+  let update = null;
+  let gitClone = false;
+  let updateStep = '';
+  let updateError = '';
+  let checking = false;
+
+  async function lookForUpdate(force) {
+    if (checking) return;
+    checking = true;
+    if (force) redraw();
+    try {
+      [update, gitClone] = await Promise.all([checkUpdate({ force }), isGitClone()]);
+      showBadge(document.getElementById('btn-prefs'), update);
+    } finally {
+      checking = false;
+      if (dialog.open && current === 'update' && !query) redraw();
+    }
+  }
+
+  async function runUpdate() {
+    updateError = '';
+    const step = text => {
+      updateStep = text;
+      if (current === 'update') redraw();
+    };
+    // Not redrawn before Chrome's own dialogs: they need this click.
+    try {
+      const { updateNow } = await import('./updater.js');
+      if (await updateNow(step)) update = { ...update, state: 'ready' };
+    } catch (err) {
+      console.warn('The update didn’t go through.', err);
+      updateError = err.name === 'UpdateError' ? err.message
+        : 'The update didn’t go through, and your files are as they were. Try again, or update by hand with the steps below.';
+    }
+    step('');
+    showBadge(document.getElementById('btn-prefs'), update);
+  }
+
+  function updates() {
+    const button = (text, onclick, main = false) => el('button', { type: 'button', class: main ? 'btn btn-primary' : 'btn', disabled: !!updateStep, onclick }, text);
+    const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
+    const help = (heading, ...steps) => el('div', { class: 'pref-help' }, el('div', { class: 'pref-help-title', text: heading }), el('ol', {}, steps.map(s => el('li', {}, s))));
+    const state = update?.state;
+    const out = [title('Updates')];
+    if (state === 'ready') {
+      out.push(row(`Version ${update.latest} is in place`, button('Reload to finish', reloadExtension, true),
+        'Your open new tabs load again. Your tiles and settings stay'));
+      return out;
+    }
+    if (state === 'available') {
+      out.push(row(`Version ${update.latest} is available`, el('div', { class: 'btn-row' },
+        !isPutOff(update.latest) && button('Later', () => {
+          putOff(update.latest);
+          showBadge(document.getElementById('btn-prefs'), update);
+          redraw();
+        }),
+        !gitClone && button(updateStep || 'Update now', runUpdate, true)), `You have ${running}`));
+      if (updateError) out.push(el('p', { class: 'pref-hint pref-update-error', role: 'alert', text: updateError }));
+      out.push(gitClone
+        ? help('This is a git clone', ['Run ', el('code', { text: 'git pull' }), ' in the extension’s folder.'], 'Come back here and press Reload to finish.')
+        : help('What Update now does', 'Chrome asks for the extension’s folder: choose the one you loaded, with manifest.json in it.', 'It asks whether New Tab may edit files there: Allow.', 'The new files are downloaded from GitHub and put in place; then you reload.'));
+      if (!gitClone) out.push(help('By hand', [link(ZIP_URL, 'Download the ZIP'), ' and unzip it.'], 'Copy its files over the ones in the same folder. In another folder Chrome sees a new extension, without your tiles.', 'Come back here and press Reload to finish.'));
+      out.push(row('What changed', link(CHANGES_URL, 'See on GitHub')), row('Backup', button('Download backup', exportBackup), 'Not needed for an update, but good to have'));
+      return out;
+    }
+    const failed = update?.error && !checking;
+    out.push(row(`Version ${running}`, button(checking ? 'Checking…' : 'Check now', () => lookForUpdate(true)),
+      failed ? 'Couldn’t reach GitHub. Try again in a while' : update ? 'This is the newest version' : 'New versions are looked for every 6 hours'));
+    return out;
+  }
+
   // ---- actions ----
 
   async function uploadWallpaper(file) {
@@ -653,6 +726,7 @@ export function setupPrefs(store, { enterLayoutMode = () => {}, runSetup = null 
     { id: 'layout', label: 'Layout', icon: 'layout', build: layout },
     { id: 'github', label: 'GitHub', icon: 'branch', build: github },
     { id: 'backup', label: 'Backup', icon: 'database', build: backup },
+    canUpdate && { id: 'update', label: 'Updates', icon: 'refresh', build: updates },
     runSetup && { id: 'setup', label: 'Setup', icon: 'play', build: setupSection },
   ].filter(Boolean);
   let current = 'page';
@@ -864,6 +938,7 @@ export function setupPrefs(store, { enterLayoutMode = () => {}, runSetup = null 
       wantImage = false;
       setQuery('');
       stale = false;
+      if (canUpdate) lookForUpdate(false);
       show(id);
       dialog.showModal();
       search.focus();

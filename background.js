@@ -29,6 +29,14 @@ async function sync(list) {
 const syncSaved = async () => sync(await savedCountdowns());
 
 chrome.runtime.onInstalled.addListener(syncSaved);
+// After reloadExtension (js/chrome-api.js) the open new tabs show Chrome's own page: load ours again.
+chrome.runtime.onInstalled.addListener(async () => {
+  const { reloaded } = await chrome.storage.local.get('reloaded');
+  if (!reloaded) return;
+  await chrome.storage.local.remove('reloaded');
+  const open = (await chrome.tabs.query({})).filter(tab => tab.url?.startsWith('chrome://newtab'));
+  for (const tab of open) chrome.tabs.update(tab.id, { url: 'chrome://newtab/' }).catch(() => {});   // closed meanwhile
+});
 chrome.runtime.onStartup.addListener(syncSaved);
 
 // The page saves the whole state; only a change to the countdowns matters here.
